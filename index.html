@@ -2,12 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>aoc-leaderboard-show</title>
+    <meta name="description" content="The Advent of Code private leaderboard for the HTL Leonding videowall." />
+    <title>Private Leaderboard - Advent of Code</title>
   </head>
   <body>
-    <div id="app"></div>
+    <header>
+      <h1 class="title-global">Advent of Code</h1>
+      <p class="title-event" id="event-title" hidden><span class="title-event-wrap">      /*</span><span id="event-year"></span><span class="title-event-wrap">*/</span></p>
+    </header>
+    <main>
+      <section class="invitation" aria-labelledby="invitation-title">
+        <h2 id="invitation-title">Join Advent of Code</h2>
+        <p>Join our private leaderboard and see your stars on this videowall.</p>
+        <p>Sign in at <span class="invitation-site">adventofcode.com</span> and open the private leaderboards.</p>
+        <p id="invite" hidden>Invite code<br /><strong id="invite-code"></strong></p>
+      </section>
+      <p id="status" class="wrap" role="status">Loading leaderboard…</p>
+      <section id="display" aria-label="Leaderboard views" hidden>
+        <div class="view-header">
+          <h2 id="view-title">Standings</h2>
+          <p id="view-page"></p>
+        </div>
+        <p id="star-key"><span class="privboard-star-both">Gold</span> marks two stars, <span class="privboard-star-firstonly">silver</span> marks one, and gray marks none.</p>
+        <div class="board-scroll" id="board" role="region" aria-label="Private leaderboard" tabindex="0" hidden>
+          <table>
+            <thead id="board-days"></thead>
+            <tbody id="board-rows"></tbody>
+          </table>
+        </div>
+        <div class="history-plot" id="history-plot" hidden>
+          <canvas id="history-chart" role="img"></canvas>
+          <ul class="sr-only" id="history-alternative"></ul>
+        </div>
+        <div class="board-scroll" id="timer" role="region" aria-label="Time between stars" tabindex="0" hidden>
+          <table class="timer-table">
+            <thead id="timer-days"></thead>
+            <tbody id="timer-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
