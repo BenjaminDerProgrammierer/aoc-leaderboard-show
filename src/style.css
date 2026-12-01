@@ -11,11 +11,11 @@
   color-scheme: dark;
   background: #0f0f23;
   color: #ccc;
-  font: 300 14pt 'Source Code Pro', monospace;
+  font: 300 clamp(1rem, .45rem + min(.85vw, 1.65vh), 2.5rem) 'Source Code Pro', monospace;
 }
 
-header, main {
-  -webkit-text-size-adjust: none;
+body {
+  margin: clamp(.5rem, 1vw, 1rem);
 }
 
 :focus-visible {
@@ -109,6 +109,7 @@ td:first-child, .score {
 
 .day {
   width: 1ch;
+  min-width: 1ch;
   text-align: center;
 }
 
@@ -144,6 +145,7 @@ th.unlocked-day {
 
 .name {
   padding-inline-start: 1ch;
+  max-width: 34ch;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -153,7 +155,7 @@ th.unlocked-day {
 }
 
 main {
-  max-width: 76rem;
+  max-width: 96rem;
   margin-inline: auto;
 }
 
@@ -176,11 +178,11 @@ main {
 
 .history-plot {
   position: relative;
-  height: clamp(17rem, 45vh, 23rem);
+  height: clamp(14rem, 45svh, 26rem);
 }
 
 #ranking-slide {
-  font-size: 14px;
+  font-size: max(.875rem, 14px);
 }
 
 .sr-only {
@@ -195,12 +197,22 @@ main {
   border: 0;
 }
 
-@media (min-width: 1600px) and (min-height: 900px) {
-  :root {
-    font-size: 17.5pt;
+@media (max-width: 600px) {
+  .invitation h2 {
+    font-size: 1.5em;
   }
 
-  body {
-    margin: 10px;
+  .board-scroll .name {
+    position: sticky;
+    right: 0;
+    min-width: 9ch;
+    max-width: 12ch;
+    padding-inline: .5ch;
+    background: #0f0f23;
+  }
+
+  .board-scroll .anonymous {
+    opacity: 1;
+    color: #999;
   }
 }

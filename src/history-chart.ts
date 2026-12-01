@@ -17,7 +17,11 @@ export function drawHistoryChart(
 ) {
   const labels = participants[0].days.map((_, day) => String(day + 1))
   const maxScore = Math.max(...participants.map(participant => participant.days.at(-1)!.total))
-  const font = { family: 'Source Code Pro, monospace', size: 15 }
+  const textSize = Number.parseFloat(getComputedStyle(canvas).fontSize) || 16
+  const font = {
+    family: 'Source Code Pro, monospace',
+    size: Math.max(12, Math.round(textSize * .75)),
+  }
   const crowded = participants.length > historyLegendLimit
   new Chart(canvas, {
     type: 'line',
@@ -45,10 +49,11 @@ export function drawHistoryChart(
           labels: {
             color: '#ccc', font, usePointStyle: true,
             generateLabels(currentChart) {
+              const labelLimit = currentChart.width < 500 ? 16 : 22
               return Chart.defaults.plugins.legend.labels.generateLabels(currentChart).slice(0, historyLegendLimit)
                 .map(item => {
                   const letters = Array.from(item.text)
-                  return letters.length > 22 ? { ...item, text: `${letters.slice(0, 21).join('')}…` } : item
+                  return letters.length > labelLimit ? { ...item, text: `${letters.slice(0, labelLimit - 1).join('')}…` } : item
                 })
             },
           },

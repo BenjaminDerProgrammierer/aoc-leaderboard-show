@@ -13,7 +13,12 @@ export function renderRankingSlide(host, data) {
         style.textContent = rankingStyles
         chart = document.createElement('div')
         chart.id = 'chart'
-        chart.style.maxHeight = 'min(57vh, 30rem)'
+        chart.tabIndex = 0
+        chart.setAttribute('role', 'region')
+        chart.setAttribute('aria-label', 'Rank history chart')
+        chart.style.maxHeight = 'min(57svh, 30rem)'
+        chart.style.overflow = 'auto'
+        chart.style.scrollbarGutter = 'stable'
         shadow.append(style, chart)
     }
 

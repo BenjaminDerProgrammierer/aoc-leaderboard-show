@@ -21,14 +21,15 @@ const SortModes = {
 export function visualize(data, chart, mode = SortModes.TOTAL_RANK) {
     chart.replaceChildren();
 
-    var height = data.ranking.length * ROW_HEIGHT + INSETS.top + INSETS.bottom;
+    const bodyStyle = chart.ownerDocument.defaultView.getComputedStyle(chart);
+    const fontScale = (Number.parseFloat(bodyStyle.fontSize) || 14) / 14;
+    const height = Math.round((data.ranking.length * ROW_HEIGHT + INSETS.top + INSETS.bottom) * fontScale);
+    const width = configureScales(data, height, chart, bodyStyle, fontScale);
     var vis = d3
         .select(chart)
         .append("svg:svg")
-        .attr("width", "100%")
+        .attr("width", width)
         .attr("height", height);
-
-    configureScales(data, height, chart);
 
     addSorters(vis, data, mode, chart);
 
@@ -67,32 +68,11 @@ export function visualize(data, chart, mode = SortModes.TOTAL_RANK) {
     return data;
 }
 
-function getTextWidth(text, chart) {
-    var context = getTextWidth.context;
-    if (context === undefined) {
-        var canvas = chart.ownerDocument.createElement("canvas");
-        var context = canvas.getContext("2d");
-        var bodyStyle =
-            getTextWidth.bodyStyle ||
-            (getTextWidth.bodyStyle = chart.ownerDocument.defaultView.getComputedStyle(chart));
-        context.font = bodyStyle.fontSize + " " + bodyStyle.fontFamily;
-        getTextWidth.context = context;
-    }
-    var metrics = context.measureText(text);
-    return metrics.width;
-}
-
-function configureScales(data, height, chart) {
-    const width = Math.max(1120, chart.clientWidth);
-    const labelWidth =
-        50 +
-        data.ranking.reduce((acc, m) => {
-            const w = getTextWidth(m.name, chart);
-            if (w > acc) {
-                return w;
-            }
-            return acc;
-        }, 0);
+function configureScales(data, height, chart, bodyStyle, fontScale) {
+    const context = chart.ownerDocument.createElement("canvas").getContext("2d");
+    context.font = bodyStyle.fontSize + " " + bodyStyle.fontFamily;
+    const labelWidth = 50 * fontScale + Math.max(...data.ranking.map(member => context.measureText(member.name).width));
+    const width = Math.ceil(Math.max(chart.clientWidth, 720 * fontScale, 2 * labelWidth + 480 * fontScale));
     SCALES.x = d3
         .scaleLinear()
         .domain([0, DAY_COUNT - 1])
@@ -101,7 +81,7 @@ function configureScales(data, height, chart) {
     SCALES.y = d3
         .scaleLinear()
         .domain([0, data.ranking.length - 1])
-        .range([INSETS.top, height - INSETS.bottom]);
+        .range([INSETS.top * fontScale, height - INSETS.bottom * fontScale]);
 
     const schemeCategory20 = [
         "#1f77b4",
@@ -126,6 +106,7 @@ function configureScales(data, height, chart) {
         "#9edae5",
     ];
     SCALES.clr = d3.scaleOrdinal(schemeCategory20);
+    return width;
 }
 
 function highlight(vis, id) {
