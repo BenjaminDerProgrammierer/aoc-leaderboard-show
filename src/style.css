@@ -179,25 +179,8 @@ main {
   height: clamp(17rem, 45vh, 23rem);
 }
 
-.timer-table {
-  width: 100%;
-}
-
-.timer-table :is(th, td) {
-  text-align: left;
-  padding: .3em .65em;
-  border-bottom: 1px solid #333340;
-}
-
-.timer-table thead {
-  color: #9f9;
-}
-
-.timer-table th:first-child {
-  min-width: 12ch;
-  max-width: 27ch;
-  white-space: normal;
-  overflow-wrap: anywhere;
+#ranking-slide {
+  font-size: 14px;
 }
 
 .sr-only {

@@ -1,11 +1,10 @@
 import type { Member } from './leaderboard.ts'
 
-export interface DailyResult {
+interface DailyResult {
   first?: number
   second?: number
   points: number
   total: number
-  rank: number
 }
 
 export interface Participant {
@@ -35,7 +34,6 @@ export function calculateHistory(members: Member[], year: number, dayCount: numb
         second: completionTime(participant.member, day, '2'),
         points: 0,
         total: 0,
-        rank: 0,
       },
     }))
     const unscored = (year === 2018 && day === 6) || (year === 2020 && day === 1)
@@ -52,22 +50,6 @@ export function calculateHistory(members: Member[], year: number, dayCount: numb
       result.total = (participant.days.at(-1)?.total ?? 0) + result.points
       participant.days.push(result)
     }
-
-    results.sort((left, right) => right.result.total - left.result.total ||
-      (left.result.second ?? Infinity) - (right.result.second ?? Infinity) ||
-      Number(left.participant.member.id) - Number(right.participant.member.id))
-    for (const [index, { result }] of results.entries()) result.rank = index + 1
   }
   return participants
-}
-
-// Adapted from Marcela Errazquin's AoC Part 2 Timer. See public/licenses/.
-export function formatPart2Time(result: DailyResult) {
-  if (result.first === undefined || result.second === undefined || result.second < result.first) return '—'
-  const seconds = result.second - result.first
-  const days = Math.floor(seconds / 86400)
-  const hours = Math.floor(seconds / 3600) % 24
-  const minutes = Math.floor(seconds / 60) % 60
-  const clock = [hours, minutes, seconds % 60].map(value => String(value).padStart(2, '0')).join(':')
-  return days ? `${days}d ${clock}` : clock
 }

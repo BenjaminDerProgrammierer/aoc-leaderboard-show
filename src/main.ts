@@ -1,14 +1,13 @@
 import './style.css'
-import { calculateHistory, formatPart2Time } from './analytics.ts'
+import { renderRankingSlide } from '../ranking/main.js'
+import { calculateHistory } from './analytics.ts'
 import type { Participant } from './analytics.ts'
-import { clearHistoryChart, drawHistoryChart, seriesPerPage } from './history-chart.ts'
+import { clearHistoryChart, drawHistoryChart, historyLegendLimit } from './history-chart.ts'
 import type { Leaderboard, LeaderboardError } from './leaderboard.ts'
 
 const refreshInterval = 15 * 60 * 1000
 const rotationInterval = 8_000
 const standingsPerPage = 16
-const timersPerPage = 12
-const daysPerTimerPage = 6
 
 const board = document.querySelector<HTMLElement>('#board')!
 const rows = document.querySelector<HTMLTableSectionElement>('#board-rows')!
@@ -25,9 +24,7 @@ const starKey = document.querySelector<HTMLElement>('#star-key')!
 const historyPlot = document.querySelector<HTMLElement>('#history-plot')!
 const historyChart = document.querySelector<HTMLCanvasElement>('#history-chart')!
 const historyAlternative = document.querySelector<HTMLUListElement>('#history-alternative')!
-const timer = document.querySelector<HTMLElement>('#timer')!
-const timerDays = document.querySelector<HTMLTableSectionElement>('#timer-days')!
-const timerRows = document.querySelector<HTMLTableSectionElement>('#timer-rows')!
+const rankingSlide = document.querySelector<HTMLElement>('#ranking-slide')!
 
 const year = new URLSearchParams(location.search).get('year')
 const query = year ? `?${new URLSearchParams({ year })}` : ''
@@ -43,21 +40,20 @@ let frames: Frame[] = []
 let frameIndex = 0
 let rotation: number | undefined
 
-function heading(row: HTMLTableRowElement, label: string, visuallyHidden = false) {
+function heading(row: HTMLTableRowElement, label: string) {
   const cell = document.createElement('th')
   cell.scope = 'col'
   const text = document.createElement('span')
-  if (visuallyHidden) text.className = 'sr-only'
+  text.className = 'sr-only'
   text.textContent = label
   cell.append(text)
   row.append(cell)
-  return cell
 }
 
 function renderLeaderboard(participants: Participant[], offset: number, dayCount: number, unlocked: number, event: number) {
   const headings = document.createElement('tr')
-  heading(headings, 'Rank', true)
-  heading(headings, 'Score', true)
+  heading(headings, 'Rank')
+  heading(headings, 'Score')
   for (let day = 1; day <= dayCount; day++) {
     const cell = document.createElement('th')
     cell.scope = 'col'
@@ -70,7 +66,7 @@ function renderLeaderboard(participants: Participant[], offset: number, dayCount
     cell.append(label)
     headings.append(cell)
   }
-  heading(headings, 'Participant', true)
+  heading(headings, 'Participant')
   days.replaceChildren(headings)
 
   const entries = participants.map(({ member, name }, index) => {
@@ -108,42 +104,22 @@ function renderLeaderboard(participants: Participant[], offset: number, dayCount
   starKey.hidden = false
 }
 
-function renderHistory(participants: Participant[], metric: 'total' | 'rank', maxScore: number) {
+function renderScoreHistory(participants: Participant[]) {
   historyPlot.hidden = false
-  const label = metric === 'rank' ? 'Rank by puzzle day' : 'Cumulative local score by puzzle day'
-  historyChart.setAttribute('aria-label', label)
+  if (participants.length > historyLegendLimit) {
+    viewPage.textContent = `${participants.length} participants plotted · top ${historyLegendLimit} in legend`
+    viewPage.hidden = false
+  }
+  historyChart.setAttribute('aria-label', 'Cumulative local score by puzzle day')
   const descriptions = participants.map(participant => {
     const item = document.createElement('li')
     item.textContent = `${participant.name}: ${participant.days.map((day, index) => (
-      `Day ${index + 1}, ${day[metric]}`
+      `Day ${index + 1}, ${day.total}`
     )).join('; ')}`
     return item
   })
   historyAlternative.replaceChildren(...descriptions)
-  drawHistoryChart(historyChart, participants, metric, maxScore)
-}
-
-function renderTimers(participants: Participant[], firstDay: number, endDay: number) {
-  const headings = document.createElement('tr')
-  heading(headings, 'Participant')
-  for (let day = firstDay; day < endDay; day++) heading(headings, `Day ${day + 1}`)
-  timerDays.replaceChildren(headings)
-
-  const entries = participants.map(participant => {
-    const row = document.createElement('tr')
-    const name = document.createElement('th')
-    name.scope = 'row'
-    name.textContent = participant.name
-    row.append(name)
-    for (const result of participant.days.slice(firstDay, endDay)) {
-      const cell = row.insertCell()
-      cell.textContent = formatPart2Time(result)
-      if (cell.textContent === '—') cell.setAttribute('aria-label', 'Both stars not earned')
-    }
-    return row
-  })
-  timerRows.replaceChildren(...entries)
-  timer.hidden = false
+  drawHistoryChart(historyChart, participants)
 }
 
 function makePages<T>(title: string, items: T[], size: number, render: (items: T[], offset: number) => void) {
@@ -175,29 +151,24 @@ function buildFrames(data: Leaderboard) {
   ))
   if (!unlocked) return standings
 
-  const maxScore = Math.max(...participants.map(participant => participant.days.at(-1)!.total))
-  const scores = makePages('Local score history', participants, seriesPerPage, page => renderHistory(page, 'total', maxScore))
-  const ranks = makePages('Rank history', participants, seriesPerPage, page => renderHistory(page, 'rank', maxScore))
-  const dayGroups = Array.from({ length: Math.ceil(unlocked / daysPerTimerPage) }, (_, index) => index).reverse()
-  const timers = dayGroups.flatMap(group => {
-    const first = group * daysPerTimerPage
-    const end = Math.min(first + daysPerTimerPage, unlocked)
-    const range = first + 1 === end ? `Day ${end}` : `Days ${first + 1}–${end}`
-    return makePages(`Part 2 Timer · ${range}`, participants, timersPerPage, page => renderTimers(page, first, end))
-  })
-
-  const views = [standings, scores, ranks, timers]
-  const longest = Math.max(...views.map(view => view.length))
-  return Array.from({ length: longest }, (_, page) => views.flatMap(view => view[page] ?? [])).flat()
+  return [
+    standings[0],
+    { title: 'Local score history', page: 1, pageCount: 1, show: () => renderScoreHistory(participants) },
+    { title: 'Rank history', page: 1, pageCount: 1, show: () => {
+      rankingSlide.hidden = false
+      renderRankingSlide(rankingSlide, data)
+    } },
+    ...standings.slice(1),
+  ]
 }
 
 function showFrame() {
-  clearHistoryChart()
+  clearHistoryChart(historyChart)
   const frame = frames[frameIndex]
   display.hidden = !frame
   if (!frame) return
 
-  for (const section of [board, starKey, historyPlot, timer]) section.hidden = true
+  for (const section of [board, starKey, historyPlot, rankingSlide]) section.hidden = true
   viewTitle.textContent = frame.title
   viewPage.textContent = frame.pageCount > 1 ? `Page ${frame.page} / ${frame.pageCount}` : ''
   viewPage.hidden = !viewPage.textContent
@@ -230,7 +201,7 @@ if (import.meta.env.DEV) {
 
 async function loadLeaderboard() {
   try {
-    const response = await fetch(`/api/leaderboard${query}`)
+    const response = await fetch(`/api/leaderboard${query}`, { signal: AbortSignal.timeout(20_000) })
     const data: Leaderboard | LeaderboardError = await response.json()
     if (data.year !== undefined) {
       yearLabel.textContent = String(data.year)
@@ -251,8 +222,9 @@ async function loadLeaderboard() {
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'Could not load the leaderboard.'
     status.hidden = false
+  } finally {
+    window.setTimeout(loadLeaderboard, refreshInterval)
   }
 }
 
 void loadLeaderboard()
-window.setInterval(loadLeaderboard, refreshInterval)
