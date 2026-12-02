@@ -27,7 +27,7 @@ Vercel builds the Vite frontend and serves the Express handler at `/api/leaderbo
 
 ## Embedded visualizations
 
-The videowall rotates through standings, local score history, and rank history. Longer standings are split into pages. Each history view plots all participants with a positive local score. Scores and ranks are reconstructed by puzzle day using the full private leaderboard roster.
+The videowall rotates through standings, local score history, and rank history. Standings fill up to 16 ranks per column, with as many columns as fit on each slide. Remaining ranks continue on later slides. Each history view plots all participants with a positive local score. Scores and ranks are reconstructed by puzzle day using the full private leaderboard roster.
 
 The rank history slide uses the original AoC Ranking chart and styles. Select the text above the chart to switch between cumulative and per-day ranks.
 

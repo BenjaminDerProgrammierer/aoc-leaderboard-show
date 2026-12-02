@@ -7,11 +7,9 @@ import type { Leaderboard, LeaderboardError } from './leaderboard.ts'
 
 const refreshInterval = 15 * 60 * 1000
 const rotationInterval = 8_000
-const standingsPerPage = 16
+const standingsPerColumn = 16
 
 const board = document.querySelector<HTMLElement>('#board')!
-const rows = document.querySelector<HTMLTableSectionElement>('#board-rows')!
-const days = document.querySelector<HTMLTableSectionElement>('#board-days')!
 const status = document.querySelector<HTMLParagraphElement>('#status')!
 const eventTitle = document.querySelector<HTMLElement>('#event-title')!
 const yearLabel = document.querySelector<HTMLElement>('#event-year')!
@@ -39,6 +37,8 @@ interface Frame {
 let frames: Frame[] = []
 let frameIndex = 0
 let rotation: number | undefined
+let leaderboard: ReturnType<typeof prepareLeaderboard> | undefined
+let standingsColumns = 0
 
 function heading(row: HTMLTableRowElement, label: string) {
   const cell = document.createElement('th')
@@ -50,7 +50,9 @@ function heading(row: HTMLTableRowElement, label: string) {
   row.append(cell)
 }
 
-function renderLeaderboard(participants: Participant[], offset: number, dayCount: number, unlocked: number, event: number) {
+function renderStandingsColumn(participants: Participant[], offset: number, dayCount: number, unlocked: number) {
+  const table = document.createElement('table')
+  table.setAttribute('aria-label', `Ranks ${offset + 1}–${offset + participants.length}`)
   const headings = document.createElement('tr')
   heading(headings, 'Rank')
   heading(headings, 'Score')
@@ -67,7 +69,7 @@ function renderLeaderboard(participants: Participant[], offset: number, dayCount
     headings.append(cell)
   }
   heading(headings, 'Participant')
-  days.replaceChildren(headings)
+  table.createTHead().append(headings)
 
   const entries = participants.map(({ member, name }, index) => {
     const row = document.createElement('tr')
@@ -96,9 +98,21 @@ function renderLeaderboard(participants: Participant[], offset: number, dayCount
     const nameCell = row.insertCell()
     nameCell.className = member.name ? 'name' : 'name anonymous'
     nameCell.textContent = name
+    nameCell.title = name
     return row
   })
-  rows.replaceChildren(...entries)
+  table.createTBody().append(...entries)
+  return table
+}
+
+function renderLeaderboard(participants: Participant[], offset: number, dayCount: number, unlocked: number, event: number) {
+  const tables = []
+  for (let start = 0; start < participants.length; start += standingsPerColumn) {
+    tables.push(renderStandingsColumn(
+      participants.slice(start, start + standingsPerColumn), offset + start, dayCount, unlocked,
+    ))
+  }
+  board.replaceChildren(...tables)
   board.setAttribute('aria-label', `${event} private leaderboard`)
   board.hidden = false
   starKey.hidden = false
@@ -132,10 +146,8 @@ function makePages<T>(title: string, items: T[], size: number, render: (items: T
   }))
 }
 
-function buildFrames(data: Leaderboard) {
+function prepareLeaderboard(data: Leaderboard) {
   const members = Object.values(data.members).sort((left, right) => Number(right.local_score) - Number(left.local_score))
-  if (!members.length) return []
-
   const dayCount = members.reduce((count, member) => Math.max(
     count, ...Object.keys(member.completion_day_level).map(Number),
   ), data.year < 2025 ? 25 : 12)
@@ -145,8 +157,25 @@ function buildFrames(data: Leaderboard) {
   // Advent of Code awards points based on the full leaderboard size.
   const participants = calculateHistory(members, data.year, unlocked)
     .filter(({ member }) => Number(member.local_score) > 0)
+  return { data, dayCount, unlocked, participants }
+}
+
+function countStandingsColumns(dayCount: number) {
+  board.style.setProperty('--standings-days', `${dayCount}ch`)
+  // Measure the same grid on load and while a history slide is active.
+  const wasDisplayHidden = display.hidden
+  const wasBoardHidden = board.hidden
+  display.hidden = false
+  board.hidden = false
+  const columns = getComputedStyle(board).gridTemplateColumns.split(' ').length
+  board.hidden = wasBoardHidden
+  display.hidden = wasDisplayHidden
+  return columns
+}
+
+function buildFrames({ data, dayCount, unlocked, participants }: ReturnType<typeof prepareLeaderboard>, columns: number) {
   if (!participants.length) return []
-  const standings = makePages('Standings', participants, standingsPerPage, (page, offset) => (
+  const standings = makePages('Standings', participants, standingsPerColumn * columns, (page, offset) => (
     renderLeaderboard(page, offset, dayCount, unlocked, data.year)
   ))
   if (!unlocked) return standings
@@ -190,6 +219,26 @@ function restartRotation() {
   }
 }
 
+function updateFrames(force = false) {
+  if (!leaderboard) return
+  const columns = countStandingsColumns(leaderboard.dayCount)
+  if (!force && columns === standingsColumns) return
+  standingsColumns = columns
+
+  const current = frames[frameIndex]
+  frames = buildFrames(leaderboard, columns)
+  frameIndex = Math.max(0, frames.findIndex(frame => frame.title === current?.title && frame.page === current.page))
+  if (force) {
+    status.textContent = frames.length ? leaderboard.data.warning || '' : 'No participants have scored yet.'
+    status.hidden = !status.textContent
+  }
+  showFrame()
+  restartRotation()
+}
+
+window.addEventListener('resize', () => updateFrames())
+void document.fonts.ready.then(() => updateFrames())
+
 if (import.meta.env.DEV) {
   window.addEventListener('keydown', event => {
     if (event.code !== 'Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -212,13 +261,8 @@ async function loadLeaderboard() {
     invite.hidden = !data.inviteCode
     if ('error' in data) throw new Error(data.error)
 
-    const current = frames[frameIndex]
-    frames = buildFrames(data)
-    frameIndex = Math.max(0, frames.findIndex(frame => frame.title === current?.title && frame.page === current.page))
-    status.textContent = frames.length ? data.warning || '' : 'No participants have scored yet.'
-    status.hidden = !status.textContent
-    showFrame()
-    restartRotation()
+    leaderboard = prepareLeaderboard(data)
+    updateFrames(true)
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'Could not load the leaderboard.'
     status.hidden = false

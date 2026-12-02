@@ -83,7 +83,39 @@ header {
 }
 
 .board-scroll {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--standings-days) + 26ch)), 1fr));
+  column-gap: 2ch;
+  align-items: start;
+  justify-items: start;
   overflow: auto;
+}
+
+.board-scroll[hidden] {
+  display: none;
+}
+
+.board-scroll > table:only-child {
+  grid-column: 1 / -1;
+}
+
+.board-scroll > table:not(:only-child) {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.board-scroll > table:not(:only-child) th:first-child {
+  width: 5ch;
+}
+
+.board-scroll > table:not(:only-child) th:nth-child(2) {
+  width: 7ch;
+}
+
+.board-scroll > table:not(:only-child) .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 table {
